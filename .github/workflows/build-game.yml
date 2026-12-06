@@ -12,20 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Prepare game
-        run: |
-          python3 -c "
-          import json, shutil, pathlib
-          spec = json.load(open('src/app.json', encoding='utf-8'))
-          title = spec.get('title', 'Игра')
-          pkg = spec.get('package', 'ru.gigabuild.game')
-          shutil.copy('src/index.html', 'app/src/main/assets/index.html')
-          g = pathlib.Path('app/build.gradle.kts')
-          g.write_text(g.read_text(encoding='utf-8').replace('applicationId = \"ru.gigabuild.shell\"', 'applicationId = \"%s\"' % pkg), encoding='utf-8')
-          m = pathlib.Path('app/src/main/AndroidManifest.xml')
-          m.write_text(m.read_text(encoding='utf-8').replace('android:label=\"Игра\"', 'android:label=\"%s\"' % title), encoding='utf-8')
-          print('package:', pkg, 'title:', title)
-          "
+      - name: Show files
+        run: ls -R src app/src/main
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
