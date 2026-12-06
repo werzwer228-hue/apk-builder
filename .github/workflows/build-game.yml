@@ -1,0 +1,63 @@
+﻿name: Build game APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "build-*"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare game
+        run: |
+          python3 - <<'PY'
+          import json, shutil, pathlib
+          spec = json.load(open("src/app.json", encoding="utf-8"))
+          title = spec.get("title", "Игра")
+          pkg = spec.get("package", "ru.gigabuild.game")
+          shutil.copy("src/index.html", "app/src/main/assets/index.html")
+          g = pathlib.Path("app/build.gradle.kts")
+          s = g.read_text(encoding="utf-8").replace('applicationId = "ru.gigabuild.shell"', f'applicationId = "{pkg}"')
+          g.write_text(s, encoding="utf-8")
+          m = pathlib.Path("app/src/main/AndroidManifest.xml")
+          ms = m.read_text(encoding="utf-8").replace('android:label="Игра"', f'android:label="{title}"')
+          m.write_text(ms, encoding="utf-8")
+          print("package:", pkg, "title:", title)
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ""
+
+      - name: SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+
+      - name: Assemble
+        working-directory: app
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk out/game.apk
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/game.apk
