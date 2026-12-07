@@ -43,7 +43,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, shutil, subprocess, tempfile, os, zipfile, re, pathlib
-          spec = json.load(open("src/app.json", encoding="utf-8"))
+          spec = json.load(open("src/app.json", encoding="utf-8-sig"))
           title = spec.get("title") or "Игра"
           pkg = spec.get("package") or "ru.gigabuild.game"
           base = pathlib.Path("app/build/outputs/apk/release")
@@ -66,7 +66,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, pathlib, re
-          spec = json.load(open("src/app.json", encoding="utf-8"))
+          spec = json.load(open("src/app.json", encoding="utf-8-sig"))
           title = spec.get("title") or "Игра"
           pkg = spec.get("package") or "ru.gigabuild.game"
           g = pathlib.Path("app/build.gradle.kts")
