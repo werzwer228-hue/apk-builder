@@ -5,7 +5,7 @@
 
 android {
     namespace = "ru.gigabuild.shell"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "ru.gigabuild.shell"
@@ -33,6 +33,4 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
 }
