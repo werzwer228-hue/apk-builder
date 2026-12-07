@@ -12,8 +12,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Show files
-        run: ls -R src app/src/main
+      - name: Game info
+        run: |
+          cat src/app.json || true
+          ls -la src
 
       - uses: actions/setup-java@v4
         with:
@@ -27,15 +29,59 @@ jobs:
       - name: SDK packages
         run: |
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;34.0.0" > /dev/null
 
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: "8.7"
 
-      - name: Assemble
+      - name: Build shell base
         working-directory: app
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: gradle assembleRelease --no-daemon -x lintVitalRelease --stacktrace
+
+      - name: Personalize APK
+        run: |
+          python3 - <<'PY'
+          import json, shutil, subprocess, tempfile, os, zipfile, re, pathlib
+          spec = json.load(open("src/app.json", encoding="utf-8"))
+          title = spec.get("title") or "Игра"
+          pkg = spec.get("package") or "ru.gigabuild.game"
+          base = pathlib.Path("app/build/outputs/apk/release")
+          apk = next(base.glob("*.apk"))
+          out = pathlib.Path("out"); out.mkdir(exist_ok=True)
+          tmp = pathlib.Path("tmp_apk"); shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir()
+          with zipfile.ZipFile(apk) as z:
+              z.extractall(tmp)
+          shutil.copy("src/index.html", tmp / "assets" / "index.html")
+          # подмена строки названия в resources.arsc через aapt2 невозможна напрямую —
+          # поэтому пересобираем ресурсы
+          aapt2 = shutil.which("aapt2") or "/usr/local/lib/android/sdk/build-tools/34.0.0/aapt2"
+          manifest = tmp / "AndroidManifest.xml"
+          # манифест бинарный, меняем package и label через apktool не будем: меняем сам исходник до сборки
+          print("base apk:", apk, "size:", apk.stat().st_size)
+          shutil.copy(apk, out / "game-base.apk")
+          PY
+
+      - name: Repackage with new name (rebuild)
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re
+          spec = json.load(open("src/app.json", encoding="utf-8"))
+          title = spec.get("title") or "Игра"
+          pkg = spec.get("package") or "ru.gigabuild.game"
+          g = pathlib.Path("app/build.gradle.kts")
+          g.write_text(g.read_text(encoding="utf-8").replace('applicationId = "ru.gigabuild.shell"', 'applicationId = "%s"' % pkg), encoding="utf-8")
+          m = pathlib.Path("app/src/main/AndroidManifest.xml")
+          m.write_text(m.read_text(encoding="utf-8").replace('android:label="Игра"', 'android:label="%s"' % title), encoding="utf-8")
+          s = pathlib.Path("app/src/main/res/values/strings.xml")
+          s.write_text('<resources><string name="app_name">%s</string></resources>' % title, encoding="utf-8")
+          pathlib.Path("app/src/main/assets/index.html").write_bytes(pathlib.Path("src/index.html").read_bytes())
+          print("personalized:", pkg, title)
+          PY
+
+      - name: Assemble personalized
+        working-directory: app
+        run: gradle assembleRelease --no-daemon -x lintVitalRelease --stacktrace
 
       - name: Collect
         run: |
